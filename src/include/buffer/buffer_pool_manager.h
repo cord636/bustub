@@ -14,6 +14,7 @@
 
 #include <list>
 #include <memory>
+#include <optional>
 #include <shared_mutex>
 #include <unordered_map>
 #include <vector>
@@ -87,6 +88,11 @@ class FrameHeader {
    * If the frame does not hold any page data, the frame contains all null bytes.
    */
   std::vector<char> data_;
+
+  /**
+   * @brief The page ID of the page that this frame stores.
+   */
+  std::optional<page_id_t> page_id_ = std::nullopt;
 
   /**
    * TODO(P1): You may add any fields or helper functions under here that you think are necessary.

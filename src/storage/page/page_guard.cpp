@@ -283,6 +283,7 @@ auto WritePageGuard::GetData() const -> const char * {
  */
 auto WritePageGuard::GetDataMut() -> char * {
   BUSTUB_ENSURE(is_valid_, "tried to use an invalid write guard");
+  frame_->is_dirty_ = true;  // Mark dirty when getting mutable pointer
   return frame_->GetDataMut();
 }
 

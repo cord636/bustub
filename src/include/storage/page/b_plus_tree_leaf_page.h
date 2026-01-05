@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include <iostream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -118,6 +119,102 @@ class BPlusTreeLeafPage : public BPlusTreePage {
   KeyType key_array_[LEAF_PAGE_SLOT_CNT];
   ValueType rid_array_[LEAF_PAGE_SLOT_CNT];
   // (Spring 2025) Feel free to add more fields and helper functions below if needed
+
+ public:
+  // Helper method to get value at specified index
+  auto ValueAt(int index) const -> ValueType { return rid_array_[index]; }
+
+  // Helper method to set key at specified index
+  void SetKeyAt(int index, const KeyType &key) { key_array_[index] = key; }
+
+  // Helper method to set value at specified index
+  void SetValueAt(int index, const ValueType &value) { rid_array_[index] = value; }
+
+  // Get number of tombstones
+  auto GetNumTombstones() const -> size_t { return num_tombstones_; }
+
+  // Check if an index has a tombstone
+  auto HasTombstone(int index) const -> bool {
+    for (size_t i = 0; i < num_tombstones_; i++) {
+      if (static_cast<int>(tombstones_[i]) == index) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Add a tombstone for the given index
+  void AddTombstone(int index) {
+    std::cerr << "AddTombstone: LEAF_PAGE_TOMB_CNT=" << LEAF_PAGE_TOMB_CNT 
+              << ", num_tombstones_=" << num_tombstones_ << ", this=" << reinterpret_cast<const void*>(this) 
+              << ", offset_of_num_tombs=" << (reinterpret_cast<const char*>(&num_tombstones_) - reinterpret_cast<const char*>(this))
+              << ", sizeof_class=" << sizeof(*this) << std::endl;
+    if (LEAF_PAGE_TOMB_CNT > 0 && num_tombstones_ < static_cast<size_t>(LEAF_PAGE_TOMB_CNT)) {
+      tombstones_[num_tombstones_++] = static_cast<size_t>(index);
+    }
+  }
+
+  // Check if tombstone buffer is full
+  auto IsTombstoneFull() const -> bool {
+    return LEAF_PAGE_TOMB_CNT > 0 && num_tombstones_ >= static_cast<size_t>(LEAF_PAGE_TOMB_CNT);
+  }
+
+  // Pop the oldest tombstone and return its index
+  auto PopOldestTombstone() -> int {
+    if (num_tombstones_ == 0) {
+      return -1;
+    }
+    int oldest = static_cast<int>(tombstones_[0]);
+    // Shift all tombstones left
+    for (size_t i = 0; i < num_tombstones_ - 1; i++) {
+      tombstones_[i] = tombstones_[i + 1];
+    }
+    num_tombstones_--;
+    return oldest;
+  }
+
+  // Remove a specific tombstone by the index it points to
+  void RemoveTombstone(int entry_index) {
+    size_t new_count = 0;
+    for (size_t i = 0; i < num_tombstones_; i++) {
+      if (static_cast<int>(tombstones_[i]) != entry_index) {
+        tombstones_[new_count++] = tombstones_[i];
+      }
+    }
+    num_tombstones_ = new_count;
+  }
+
+  // Clear all tombstones
+  void ClearTombstones() { num_tombstones_ = 0; }
+
+  // Update tombstone indices after physical deletion at given index
+  void UpdateTombstonesAfterDelete(int deleted_index) {
+    size_t new_count = 0;
+    for (size_t i = 0; i < num_tombstones_; i++) {
+      if (static_cast<int>(tombstones_[i]) == deleted_index) {
+        // This tombstone is being physically deleted, skip it
+        continue;
+      }
+      if (static_cast<int>(tombstones_[i]) > deleted_index) {
+        // Shift index down
+        tombstones_[new_count++] = tombstones_[i] - 1;
+      } else {
+        tombstones_[new_count++] = tombstones_[i];
+      }
+    }
+    num_tombstones_ = new_count;
+  }
+
+  // Set tombstones array directly (used for redistribution/merge)
+  void SetTombstones(const size_t *tombs, size_t count) {
+    num_tombstones_ = count;
+    for (size_t i = 0; i < count && i < static_cast<size_t>(LEAF_PAGE_TOMB_CNT); i++) {
+      tombstones_[i] = tombs[i];
+    }
+  }
+
+  // Get tombstone at index
+  auto GetTombstoneAt(size_t i) const -> size_t { return tombstones_[i]; }
 };
 
 }  // namespace bustub
